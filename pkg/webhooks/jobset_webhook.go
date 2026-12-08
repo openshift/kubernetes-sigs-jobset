@@ -249,7 +249,6 @@ func (j *jobSetWebhook) ValidateCreate(ctx context.Context, js *jobset.JobSet) (
 	// Validate each replicatedJob.
 	for rJobIdx, rJob := range js.Spec.ReplicatedJobs {
 		fieldPath := field.NewPath("spec", "replicatedJobs").Index(rJobIdx)
-		rJobNames.Insert(rJob.Name)
 
 		var parallelism int32 = 1
 		if rJob.Template.Spec.Parallelism != nil {
@@ -296,6 +295,9 @@ func (j *jobSetWebhook) ValidateCreate(ctx context.Context, js *jobset.JobSet) (
 				allErrs = append(allErrs, fmt.Errorf("replicatedJob: %s cannot depend on replicatedJob: %s", rJob.Name, dependOnItem.Name))
 			}
 		}
+		// Record the name only after checking DependsOn, so a ReplicatedJob
+		// cannot depend on itself.
+		rJobNames.Insert(rJob.Name)
 
 		// Validate in-place restart.
 		if features.Enabled(features.InPlaceRestart) && js.Spec.FailurePolicy != nil && js.Spec.FailurePolicy.RestartStrategy == jobset.InPlaceRestart {
@@ -395,6 +397,12 @@ func (j *jobSetWebhook) ValidateUpdate(ctx context.Context, oldJs, newJs *jobset
 						}
 						if newRJob.Template.Spec.Parallelism != nil && newRJob.Template.Spec.Completions != nil && *newRJob.Template.Spec.Parallelism != *newRJob.Template.Spec.Completions {
 							errs = append(errs, field.Invalid(rJobPath.Child("completions"), *newRJob.Template.Spec.Completions, "completions must be equal to parallelism for Elastic Indexed Jobs"))
+						}
+						// Scaling the coordinator's ReplicatedJob must keep the pod that spec.coordinator points at, as the create path requires.
+						if completionsChanged && newJs.Spec.Coordinator != nil && newJs.Spec.Coordinator.ReplicatedJob == newRJob.Name {
+							if err := validateCoordinator(newJs); err != nil {
+								errs = append(errs, field.Invalid(field.NewPath("spec", "coordinator"), *newJs.Spec.Coordinator, err.Error()))
+							}
 						}
 					}
 				}
@@ -563,6 +571,15 @@ func validateFailurePolicy(js *jobset.JobSet, rJobNames sets.Set[string]) []erro
 		for _, failureReason := range rule.OnJobFailureReasons {
 			if !slices.Contains(validOnJobFailureReasons, failureReason) {
 				allErrs = append(allErrs, fmt.Errorf("invalid job failure reason '%s' in failure policy is not a recognized job failure reason", failureReason))
+			}
+		}
+
+		// Validate the rules on job failure message patterns are valid regular expressions.
+		// The controller would otherwise skip an invalid pattern on every evaluation,
+		// so the rule could never match.
+		for _, pattern := range rule.OnJobFailureMessagePatterns {
+			if _, err := regexp.Compile(pattern); err != nil {
+				allErrs = append(allErrs, fmt.Errorf("invalid job failure message pattern '%s' in failure policy: %v", pattern, err))
 			}
 		}
 	}

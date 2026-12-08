@@ -417,11 +417,11 @@ type DependsOnStatus string
 
 const (
 	// DependencyReady means the Ready + Succeeded + Failed counter
-	// equals the number of child Jobs of the dependant ReplicatedJob.
+	// equals the number of child Jobs of the dependent ReplicatedJob.
 	DependencyReady DependsOnStatus = "Ready"
 
 	// DependencyComplete means the Succeeded counter
-	// equals the number of child Jobs of the dependant ReplicatedJob.
+	// equals the number of child Jobs of the dependent ReplicatedJob.
 	DependencyComplete DependsOnStatus = "Complete"
 )
 
@@ -492,7 +492,7 @@ const (
 type FailurePolicyRule struct {
 	// name of the failure policy rule.
 	// The name is defaulted to 'failurePolicyRuleN' where N is the index of the failure policy rule.
-	// The name must match the regular expression "^[A-Za-z]([A-Za-z0-9_,:]*[A-Za-z0-9_])?$".
+	// The name must match the regular expression `^[A-Za-z]([A-Za-z0-9_,:]*[A-Za-z0-9_])?$`.
 	Name string `json:"name"`
 	// action to take if the rule is matched.
 	// Valid values are FailJobSet, RestartJobSet, RestartJobSetAndIgnoreMaxRestarts, RestartJob, RestartJobAndIgnoreMaxRestarts.
@@ -667,9 +667,11 @@ type JobSetScheduling struct {
 	// top-level schedulingPolicy, schedulingConstraints, and disruptionMode fields: see
 	// the type-level comment. When set, every ReplicatedJob in the JobSet must be
 	// targeted by exactly one entry.
+	// The list is limited to a maximum of 8 entries, since each entry compiles into
+	// at least one PodGroupTemplate and the Workload API allows at most 8 templates.
 	// +optional
 	// +listType=atomic
-	// +kubebuilder:validation:MaxItems=50
+	// +kubebuilder:validation:MaxItems=8
 	ReplicatedJobs []ReplicatedJobScheduling `json:"replicatedJobs,omitempty"`
 }
 

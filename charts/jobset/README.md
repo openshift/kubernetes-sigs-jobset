@@ -1,6 +1,6 @@
 # jobset
 
-![Version: 0.13.0](https://img.shields.io/badge/Version-0.13.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square)
+![Version: 0.13.0](https://img.shields.io/badge/Version-0.13.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.13.0](https://img.shields.io/badge/AppVersion-0.13.0-informational?style=flat-square)
 
 A Helm chart for deploying JobSet controller and webhook on Kubernetes.
 
@@ -89,6 +89,7 @@ See [helm uninstall](https://helm.sh/docs/helm/helm_uninstall) for command docum
 | controller.nodeSelector | object | `{}` | Node selector of the jobset controller pods. |
 | controller.affinity | object | `{}` | Affinity of the jobset controller pods. |
 | controller.tolerations | list | `[]` | Tolerations of the jobset controller pods. |
+| controller.priorityClassName | string | `""` | Priority class name of the jobset controller pods. |
 | controller.podAnnotations | object | `{}` | Annotations to add to the jobset controller pods. |
 | controller.podSecurityContext | object | `{"runAsNonRoot":true,"seccompProfile":{"type":"RuntimeDefault"}}` | Security context of all jobset controller containers. |
 | controller.hostNetwork | bool | `false` | Run the controller/webhook Pods on the node's network namespace instead of the overlay CNI. |
@@ -99,7 +100,7 @@ See [helm uninstall](https://helm.sh/docs/helm/helm_uninstall) for command docum
 | certManager.issuerRef | object | `{}` | The reference to the issuer. If empty, self-signed issuer will be created and used. |
 | prometheus.enable | bool | `false` | Whether to enable Prometheus metrics exporting. |
 | prometheus.prometheusNamespace | string | `"monitoring"` |  |
-| prometheus.prometheusClientCertSecretName | string | `"jobset-metrics-server-cert"` |  |
+| prometheus.prometheusClientCertSecretName | string | `""` |  |
 
 ## Maintainers
 

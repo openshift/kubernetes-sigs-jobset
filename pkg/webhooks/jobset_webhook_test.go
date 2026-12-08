@@ -1606,6 +1606,76 @@ func TestValidateCreate(t *testing.T) {
 			),
 		},
 		{
+			name: "jobset failure policy has an invalid on job failure message pattern",
+			js: &jobset.JobSet{
+				ObjectMeta: validObjectMeta,
+				Spec: jobset.JobSetSpec{
+					FailurePolicy: &jobset.FailurePolicy{
+						MaxRestarts: 1,
+						Rules: []jobset.FailurePolicyRule{
+							{
+								Name:                        "invalidPattern",
+								Action:                      jobset.FailJobSet,
+								OnJobFailureMessagePatterns: []string{"^valid pattern.*", "(unclosed"},
+							},
+						},
+					},
+					ReplicatedJobs: []jobset.ReplicatedJob{
+						{
+							Name:      "rj",
+							GroupName: "default",
+							Replicas:  1,
+							Template: batchv1.JobTemplateSpec{
+								Spec: batchv1.JobSpec{
+									CompletionMode: ptr.To(batchv1.IndexedCompletion),
+									Completions:    ptr.To(int32(1)),
+									Parallelism:    ptr.To(int32(1)),
+								},
+							},
+						},
+					},
+					SuccessPolicy: &jobset.SuccessPolicy{},
+				},
+			},
+			want: errors.Join(
+				fmt.Errorf("invalid job failure message pattern '%s' in failure policy: error parsing regexp: missing closing ): `(unclosed`", "(unclosed"),
+			),
+		},
+		{
+			name: "jobset failure policy has valid on job failure message patterns",
+			js: &jobset.JobSet{
+				ObjectMeta: validObjectMeta,
+				Spec: jobset.JobSetSpec{
+					FailurePolicy: &jobset.FailurePolicy{
+						MaxRestarts: 1,
+						Rules: []jobset.FailurePolicyRule{
+							{
+								Name:                        "validPatterns",
+								Action:                      jobset.FailJobSet,
+								OnJobFailureMessagePatterns: []string{"^job failed because.*", ".*bug.*"},
+							},
+						},
+					},
+					ReplicatedJobs: []jobset.ReplicatedJob{
+						{
+							Name:      "rj",
+							GroupName: "default",
+							Replicas:  1,
+							Template: batchv1.JobTemplateSpec{
+								Spec: batchv1.JobSpec{
+									CompletionMode: ptr.To(batchv1.IndexedCompletion),
+									Completions:    ptr.To(int32(1)),
+									Parallelism:    ptr.To(int32(1)),
+								},
+							},
+						},
+					},
+					SuccessPolicy: &jobset.SuccessPolicy{},
+				},
+			},
+			want: nil,
+		},
+		{
 			name: "jobset failure policy has an invalid replicated job",
 			js: &jobset.JobSet{
 				ObjectMeta: validObjectMeta,
@@ -2513,6 +2583,44 @@ func TestValidateCreate(t *testing.T) {
 				},
 			},
 			want: errors.Join(fmt.Errorf("replicatedJob: job-2 cannot depend on replicatedJob: invalid")),
+		},
+		{
+			name: "job-2 depends on itself",
+			js: &jobset.JobSet{
+				ObjectMeta: validObjectMeta,
+				Spec: jobset.JobSetSpec{
+					SuccessPolicy: &jobset.SuccessPolicy{},
+					ReplicatedJobs: []jobset.ReplicatedJob{
+						{
+							Name:      "job-1",
+							GroupName: "default",
+							Replicas:  1,
+							Template: batchv1.JobTemplateSpec{
+								Spec: batchv1.JobSpec{
+									Template: validPodTemplateSpec,
+								},
+							},
+						},
+						{
+							Name: "job-2",
+							DependsOn: []jobset.DependsOn{
+								{
+									Name:   "job-2",
+									Status: "Ready",
+								},
+							},
+							GroupName: "default",
+							Replicas:  1,
+							Template: batchv1.JobTemplateSpec{
+								Spec: batchv1.JobSpec{
+									Template: validPodTemplateSpec,
+								},
+							},
+						},
+					},
+				},
+			},
+			want: errors.Join(fmt.Errorf("replicatedJob: job-2 cannot depend on replicatedJob: job-2")),
 		},
 		{
 			name: "dependsOn should not fail if there are no replicated jobs",
@@ -4135,6 +4243,32 @@ func TestValidateUpdate(t *testing.T) {
 			},
 		},
 	}
+	// elasticCoordinatorJobSet returns a JobSet whose coordinator is the given pod of a single Indexed Job with the given size.
+	elasticCoordinatorJobSet := func(size int32, podIndex int) *jobset.JobSet {
+		return &jobset.JobSet{
+			ObjectMeta: validObjectMeta,
+			Spec: jobset.JobSetSpec{
+				Coordinator: &jobset.Coordinator{
+					ReplicatedJob: "test-jobset-replicated-job-0",
+					JobIndex:      0,
+					PodIndex:      podIndex,
+				},
+				ReplicatedJobs: []jobset.ReplicatedJob{
+					{
+						Name:     "test-jobset-replicated-job-0",
+						Replicas: 1,
+						Template: batchv1.JobTemplateSpec{
+							Spec: batchv1.JobSpec{
+								CompletionMode: ptr.To(batchv1.IndexedCompletion),
+								Parallelism:    ptr.To(size),
+								Completions:    ptr.To(size),
+							},
+						},
+					},
+				},
+			},
+		}
+	}
 	testCases := []struct {
 		name                        string
 		oldJs                       *jobset.JobSet
@@ -4733,6 +4867,21 @@ func TestValidateUpdate(t *testing.T) {
 					},
 				},
 			},
+			enableElasticJobSet: true,
+		},
+		{
+			name:  "invalid scaling of completions down to the coordinator pod index",
+			oldJs: elasticCoordinatorJobSet(4, 2),
+			js:    elasticCoordinatorJobSet(2, 2),
+			want: field.ErrorList{
+				field.Invalid(field.NewPath("spec", "coordinator"), jobset.Coordinator{ReplicatedJob: "test-jobset-replicated-job-0", PodIndex: 2}, "coordinator pod index 2 is invalid for replicatedJob test-jobset-replicated-job-0 job index 0"),
+			}.ToAggregate(),
+			enableElasticJobSet: true,
+		},
+		{
+			name:                "valid scaling of completions that keeps the coordinator pod",
+			oldJs:               elasticCoordinatorJobSet(4, 1),
+			js:                  elasticCoordinatorJobSet(2, 1),
 			enableElasticJobSet: true,
 		},
 		{

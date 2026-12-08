@@ -26,7 +26,7 @@ The following OpenShift-specific files/directories should be carried over from d
 - `Dockerfile.ci` - CI-specific Dockerfile
 - `Makefile-ocp.mk` - OpenShift-specific Makefile
 - `renovate.json` - Renovate configuration
-- `.gitignore` - OpenShift-specific ignore patterns (removes vendor from ignore)
+- `.gitignore` - OpenShift-specific ignore patterns (removes vendor, env/, and build/ from ignore — they match vendored package dirs; adds /in-place-restart-agent, a `go build ./cmd/...` artifact)
 - `OWNERS` - OpenShift-specific ownership
 
 ## Makefile patches to apply
@@ -44,10 +44,8 @@ The Makefile should NOT be carried over entirely from downstream. Instead, apply
    Change: `@out=\`$(GO_FMT) -w -l -d $$(find . -name '*.go')\`;`
    To: `@out=\`$(GO_FMT) -w -l -d $$(find . -name '*.go' -not -path "./vendor/*")\`;`
 
-3. In the `test` target, remove `test-python-sdk` dependency and add TODO comment:
+3. In the `test` target, remove `test-python-sdk` dependency (requires docker, not available in prow CI):
    ```makefile
-   # TODO: add test-python-sdk target
-   # Nevertheless, any changes to the python-sdk should first be pushed to the upstream repo.
    .PHONY: test
    test: manifests fmt vet envtest gotestsum
    ```

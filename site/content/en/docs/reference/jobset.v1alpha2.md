@@ -408,7 +408,9 @@ Mutually exclusive with replicatedJobs: see the type-level comment.</p>
 Each entry targets one or more named ReplicatedJobs. Mutually exclusive with the
 top-level schedulingPolicy, schedulingConstraints, and disruptionMode fields: see
 the type-level comment. When set, every ReplicatedJob in the JobSet must be
-targeted by exactly one entry.</p>
+targeted by exactly one entry.
+The list is limited to a maximum of 8 entries, since each entry compiles into
+at least one PodGroupTemplate and the Workload API allows at most 8 templates.</p>
 </td>
 </tr>
 </tbody>

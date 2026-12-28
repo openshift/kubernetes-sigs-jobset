@@ -1,13 +1,13 @@
 # See the OWNERS docs at https://go.k8s.io/owners
 
 reviewers:
-  - ardaguclu
   - atiratree
   - kannon92
   - mrunalp
+  - YamunadeviShanmugam
 approvers:
-  - ardaguclu
   - atiratree
   - kannon92
   - mrunalp
+  - YamunadeviShanmugam
 component: "kubernetes-sigs-jobset"

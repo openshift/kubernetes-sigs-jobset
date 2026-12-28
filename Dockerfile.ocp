@@ -1,0 +1,43 @@
+# Build the manager binary
+ARG BUILDER_IMAGE=registry.redhat.io/openshift/golang-builder:golang-builder-v1.27-rhel9
+ARG BASE_IMAGE=registry.access.redhat.com/ubi9/ubi-micro:latest@sha256:1e9b608b3cc00106edbb51b396c9cc4abd7f390b1bec3dbff769afd14ec12d03
+
+# Build the manager binary
+FROM ${BUILDER_IMAGE} AS builder
+ARG TARGETOS
+ARG TARGETARCH
+ARG TARGETPLATFORM
+
+WORKDIR /workspace
+COPY . .
+
+ENV GOEXPERIMENT=strictfipsruntime
+ENV GOFIPS140=v1.26.0
+ENV GOFLAGS="-tags=strictfipsruntime,no_openssl -mod=vendor -a"
+
+RUN make -f Makefile-ocp.mk build-ocp GO_BUILD_ENV='CGO_ENABLED=0 GOOS=${TARGETOS:-linux} GOARCH=${TARGETARCH}'
+
+FROM --platform=$TARGETPLATFORM ${BASE_IMAGE}
+WORKDIR /
+COPY --from=builder /workspace/bin/manager .
+RUN mkdir /licenses
+COPY --from=builder /workspace/LICENSE /licenses/.
+USER 65532:65532
+
+LABEL com.redhat.component="Job Set"
+LABEL cpe="cpe:/a:redhat:job_set:1.0::el9"
+LABEL name="job-set/jobset-rhel9"
+LABEL release="0.13.0"
+LABEL version="0.13.0"
+LABEL url="https://github.com/openshift/kubernetes-sigs-jobset"
+LABEL vendor="Red Hat, Inc."
+LABEL description="JobSet is a Kubernetes-native API for managing a group of k8s Jobs as a unit. \
+                   It aims to offer a unified API for deploying HPC (e.g., MPI) and AI/ML training workloads (PyTorch, Jax, Tensorflow etc.) on Kubernetes."
+LABEL io.k8s.description="JobSet is a Kubernetes-native API for managing a group of k8s Jobs as a unit. \
+                   It aims to offer a unified API for deploying HPC (e.g., MPI) and AI/ML training workloads (PyTorch, Jax, Tensorflow etc.) on Kubernetes."
+LABEL summary="JobSet is a Kubernetes-native API for managing a group of k8s Jobs as a unit. \
+                   It aims to offer a unified API for deploying HPC (e.g., MPI) and AI/ML training workloads (PyTorch, Jax, Tensorflow etc.) on Kubernetes."
+LABEL io.k8s.display-name="Job Set"
+LABEL io.openshift.tags="openshift,operator,jobset"
+
+ENTRYPOINT ["/manager"]

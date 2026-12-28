@@ -7,6 +7,7 @@
 bin
 artifacts
 testbin/*
+/in-place-restart-agent
 .DS_Store
 # Test binary, build with `go test -c`
 *.test
@@ -21,9 +22,6 @@ testbin/*
 *.swp
 *.swo
 *~
-
-# vendor files
-vendor
 
 # Local Netlify folder
 .netlify
@@ -47,8 +45,6 @@ __pycache__/
 
 # Distribution / packaging
 .Python
-env/
-build/
 develop-eggs/
 dist/
 downloads/
@@ -114,8 +110,6 @@ __pycache__/
 
 # Distribution / packaging
 .Python
-env/
-build/
 develop-eggs/
 dist/
 downloads/
